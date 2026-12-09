@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(indianarp)
+add_library(indianarp SHARED native-lib.cpp)
+find_library(log-lib log)
+find_library(gles-lib GLESv3)
+target_link_libraries(indianarp ${gles-lib} ${log-lib})
