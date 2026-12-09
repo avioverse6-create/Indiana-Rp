@@ -5,27 +5,110 @@
 #include <vector>
 #include <unordered_map>
 #include <algorithm>
+#include <time.h>
+
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"IndianaRp",__VA_ARGS__)
-static GLuint program=0,vao=0,vbo=0; static GLint mvpLoc=-1,colorLoc=-1; static int sw=1,sh=1;
-static float px=0,pz=0,yaw=0,vy=0,py=0,walkPhase=0,joyX=0,joyY=0; static bool grounded=true,running=false,jumpPressed=false; static std::unordered_map<int,int> active;
-static constexpr float PI=3.14159265f;
-struct M{float a[16];}; struct V{float x,y,z;};
-static M ident(){M m{};m.a[0]=m.a[5]=m.a[10]=m.a[15]=1;return m;}
-static M mul(const M&A,const M&B){M R{};for(int c=0;c<4;c++)for(int r=0;r<4;r++)for(int k=0;k<4;k++)R.a[c*4+r]+=A.a[k*4+r]*B.a[c*4+k];return R;}
-static M persp(float f,float asp,float n,float z){M m{};float t=1/tanf(f/2);m.a[0]=t/asp;m.a[5]=t;m.a[10]=(z+n)/(n-z);m.a[11]=-1;m.a[14]=2*z*n/(n-z);return m;}
-static M view(V e,V a){V f{a.x-e.x,a.y-e.y,a.z-e.z};float l=sqrtf(f.x*f.x+f.y*f.y+f.z*f.z);f={f.x/l,f.y/l,f.z/l};V s{f.z,0,-f.x};l=sqrtf(s.x*s.x+s.z*s.z);s={s.x/l,0,s.z/l};V u{s.y*f.z-s.z*f.y,s.z*f.x-s.x*f.z,s.x*f.y-s.y*f.x};M m=ident();m.a[0]=s.x;m.a[4]=s.y;m.a[8]=s.z;m.a[1]=u.x;m.a[5]=u.y;m.a[9]=u.z;m.a[2]=-f.x;m.a[6]=-f.y;m.a[10]=-f.z;m.a[12]=-(s.x*e.x+s.y*e.y+s.z*e.z);m.a[13]=-(u.x*e.x+u.y*e.y+u.z*e.z);m.a[14]=f.x*e.x+f.y*e.y+f.z*e.z;return m;}
-static M model(float x,float y,float z,float sx,float sy,float sz,float rot=0){M m=ident();float c=cosf(rot),s=sinf(rot);m.a[0]=c*sx;m.a[2]=-s*sx;m.a[5]=sy;m.a[8]=s*sz;m.a[10]=c*sz;m.a[12]=x;m.a[13]=y;m.a[14]=z;return m;}
-static GLuint shader(GLenum t,const char*s){GLuint q=glCreateShader(t);glShaderSource(q,1,&s,nullptr);glCompileShader(q);GLint ok=0;glGetShaderiv(q,GL_COMPILE_STATUS,&ok);if(!ok){char b[1024];glGetShaderInfoLog(q,1024,nullptr,b);LOGE("shader: %s",b);}return q;}
-static void init(){const char*vs="#version 300 es\nlayout(location=0) in vec3 p;uniform mat4 mvp;void main(){gl_Position=mvp*vec4(p,1.0);}";const char*fs="#version 300 es\nprecision mediump float;uniform vec4 color;out vec4 o;void main(){o=color;}";GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);program=glCreateProgram();glAttachShader(program,v);glAttachShader(program,f);glLinkProgram(program);glDeleteShader(v);glDeleteShader(f);mvpLoc=glGetUniformLocation(program,"mvp");colorLoc=glGetUniformLocation(program,"color");
- const float c[]={-.5f,-.5f,-.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,-.5f,-.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,.5f,-.5f,-.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,.5f,.5f,-.5f,.5f,-.5f,.5f,.5f,.5f,.5f,.5f,.5f,-.5f,-.5f,-.5f,.5f,-.5f,.5f,.5f,-.5f,-.5f,-.5f,-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,-.5f,-.5f,.5f,.5f,-.5f,.5f,.5f,.5f,.5f,.5f,.5f,-.5f,.5f,-.5f};
- glGenVertexArrays(1,&vao);glBindVertexArray(vao);glGenBuffers(1,&vbo);glBindBuffer(GL_ARRAY_BUFFER,vbo);glBufferData(GL_ARRAY_BUFFER,sizeof(c),c,GL_STATIC_DRAW);glEnableVertexAttribArray(0);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,3*sizeof(float),nullptr);glEnable(GL_DEPTH_TEST);}
-static void draw(M vp,M md,float r,float g,float b){M q=mul(vp,md);glUniformMatrix4fv(mvpLoc,1,GL_FALSE,q.a);glUniform4f(colorLoc,r,g,b,1);glDrawArrays(GL_TRIANGLES,0,36);}
-static void cube(M vp,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float rot=0){draw(vp,model(x,y,z,sx,sy,sz,rot),r,g,b);}
-static void disk(float x,float y,float rad,float r,float g,float b,float alpha){std::vector<float> p;p.reserve(288);for(int i=0;i<32;i++){float a=i*2*PI/32,bv=(i+1)*2*PI/32;p.insert(p.end(),{x,y,0,x+cosf(a)*rad,y+sinf(a)*rad,0,x+cosf(bv)*rad,y+sinf(bv)*rad,0});}GLuint t;glGenBuffers(1,&t);glBindBuffer(GL_ARRAY_BUFFER,t);glBufferData(GL_ARRAY_BUFFER,p.size()*sizeof(float),p.data(),GL_STREAM_DRAW);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,0,nullptr);glEnableVertexAttribArray(0);M id=ident();glUniformMatrix4fv(mvpLoc,1,GL_FALSE,id.a);glUniform4f(colorLoc,r,g,b,alpha);glDrawArrays(GL_TRIANGLES,0,p.size()/3);glDeleteBuffers(1,&t);}
-static void frame(){glViewport(0,0,sw,sh);glClearColor(.46f,.69f,.83f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);float dt=.016f;float mag=sqrtf(joyX*joyX+joyY*joyY);if(mag>.12f){float dx=joyX,dz=joyY;float l=std::max(1.f,sqrtf(dx*dx+dz*dz));dx/=l;dz/=l;yaw=atan2f(dx,dz);float speed=running?6.f:2.2f;px+=dx*speed*dt;pz+=dz*speed*dt;walkPhase+=dt*(running?12.f:7.f);}else walkPhase*=.9f;if(jumpPressed&&grounded){vy=6.3f;grounded=false;}jumpPressed=false;if(!grounded){vy-=15.f*dt;py+=vy*dt;if(py<=0){py=0;vy=0;grounded=true;}}
- float asp=(float)sw/std::max(1,sh);M proj=persp(55*PI/180,asp,.1f,1000);V target{px,1+py,pz},eye{px-sinf(yaw)*5.0f,2.8f+py,pz-cosf(yaw)*5.0f};M vp=mul(proj,view(eye,target));cube(vp,px,-.12f,pz,800,.2f,800,.29f,.43f,.26f);for(int i=-20;i<=20;i++){cube(vp,px+i*10,-.005f,pz,.018f,.012f,800,.35f,.49f,.32f);cube(vp,px,-.004f,pz+i*10,800,.012f,.018f,.35f,.49f,.32f);}float s=sinf(walkPhase)*.4f,bob=mag>.12f?fabsf(sinf(walkPhase*2))*.04f:0,by=.95f+py+bob;cube(vp,px,by+.52f,pz,.48f,.78f,.27f,.16f,.25f,.72f,yaw);cube(vp,px,by+1.1f,pz,.38f,.38f,.36f,.72f,.48f,.32f,yaw);cube(vp,px,by+1.36f,pz,.27f,.12f,.29f,.08f,.08f,.08f,yaw);cube(vp,px-.13f,by+.08f+s*.4f,pz,.17f,.52f,.18f,.12f,.13f,.18f,yaw);cube(vp,px+.13f,by+.08f-s*.4f,pz,.17f,.52f,.18f,.12f,.13f,.18f,yaw);cube(vp,px-.34f,by+.5f-s,pz,.16f,.58f,.17f,.16f,.25f,.72f,yaw);cube(vp,px+.34f,by+.5f+s,pz,.16f,.58f,.17f,.16f,.25f,.72f,yaw);
- glDisable(GL_DEPTH_TEST);disk(-.73f,.78f,.16f,.04f,.05f,.06f,.8f);disk(-.73f,.78f,.135f,.14f,.22f,.17f,1);disk(-.73f,.78f,.012f,.95f,.95f,.95f,1);disk(-.78f,-.68f,.18f,.05f,.06f,.07f,.6f);disk(-.78f,-.68f,.09f,.65f,.68f,.7f,.5f);disk(.77f,-.67f,.105f,.72f,.12f,.1f,.8f);disk(.58f,-.47f,.075f,.85f,.72f,.18f,.85f);disk(.87f,-.38f,.07f,.85f,.72f,.18f,.85f);disk(.77f,.68f,.13f,.03f,.04f,.05f,.65f);disk(.77f,.68f,.105f,.18f,.22f,.2f,1);glEnable(GL_DEPTH_TEST);}
-extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeInit(JNIEnv*,jclass){init();}
-extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeResize(JNIEnv*,jclass,jint w,jint h){sw=std::max(1,(int)w);sh=std::max(1,(int)h);}
-extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeFrame(JNIEnv*,jclass){frame();}
-extern "C" JNIEXPORT void JNICALL Java_com_indianarp_MainActivity_nativeTouch(JNIEnv*,jclass,jint id,jfloat x,jfloat y,jint phase){if(phase==0){active.erase(id);if(active.empty()){joyX=joyY=0;running=false;}return;}active[id]=1;if(x<.32f&&y>.42f){joyX=std::clamp((x-.22f)*6.f,-1.f,1.f);joyY=std::clamp((.72f-y)*5.f,-1.f,1.f);}if(x>.5f&&y>.58f)running=true;if(x>.68f&&y<.62f&&y>.28f)jumpPressed=true;}
+static constexpr float PI=3.14159265359f;
+static GLuint gProgram=0,gVao=0,gVbo=0;
+static GLint gMvp=-1,gColor=-1;
+static int gWidth=1,gHeight=1;
+static float playerX=0,playerZ=0,playerYaw=0,playerY=0,verticalSpeed=0;
+static float moveX=0,moveY=0,cameraDrag=0,walkClock=0,punchClock=0;
+static bool isGrounded=true,isRunning=false,jumpQueued=false,punchQueued=false;
+static float moneyValue=1250.0f;
+static std::unordered_map<int,int> pointers;
+static double previousTime=0;
+
+struct Mat4 { float v[16]; };
+struct Vec3 { float x,y,z; };
+static double nowSeconds(){ timespec t{}; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec+t.tv_nsec/1e9; }
+static Mat4 identity(){ Mat4 m{};m.v[0]=m.v[5]=m.v[10]=m.v[15]=1;return m; }
+static Mat4 multiply(const Mat4&a,const Mat4&b){Mat4 o{};for(int c=0;c<4;c++)for(int r=0;r<4;r++)for(int k=0;k<4;k++)o.v[c*4+r]+=a.v[k*4+r]*b.v[c*4+k];return o;}
+static Mat4 perspective(float fov,float aspect,float n,float f){Mat4 m{};float q=1/tanf(fov*.5f);m.v[0]=q/aspect;m.v[5]=q;m.v[10]=(f+n)/(n-f);m.v[11]=-1;m.v[14]=(2*f*n)/(n-f);return m;}
+static Mat4 lookAt(Vec3 eye,Vec3 target){Vec3 f{target.x-eye.x,target.y-eye.y,target.z-eye.z};float l=sqrtf(f.x*f.x+f.y*f.y+f.z*f.z);f={f.x/l,f.y/l,f.z/l};Vec3 s{f.z,0,-f.x};l=sqrtf(s.x*s.x+s.z*s.z);s={s.x/l,0,s.z/l};Vec3 u{s.y*f.z-s.z*f.y,s.z*f.x-s.x*f.z,s.x*f.y-s.y*f.x};Mat4 m=identity();m.v[0]=s.x;m.v[4]=s.y;m.v[8]=s.z;m.v[1]=u.x;m.v[5]=u.y;m.v[9]=u.z;m.v[2]=-f.x;m.v[6]=-f.y;m.v[10]=-f.z;m.v[12]=-(s.x*eye.x+s.y*eye.y+s.z*eye.z);m.v[13]=-(u.x*eye.x+u.y*eye.y+u.z*eye.z);m.v[14]=f.x*eye.x+f.y*eye.y+f.z*eye.z;return m;}
+static Mat4 transform(float x,float y,float z,float sx,float sy,float sz,float yaw=0){Mat4 m=identity();float c=cosf(yaw),s=sinf(yaw);m.v[0]=c*sx;m.v[2]=-s*sx;m.v[5]=sy;m.v[8]=s*sz;m.v[10]=c*sz;m.v[12]=x;m.v[13]=y;m.v[14]=z;return m;}
+static GLuint compileShader(GLenum type,const char*source){GLuint s=glCreateShader(type);glShaderSource(s,1,&source,nullptr);glCompileShader(s);GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){char log[1024];glGetShaderInfoLog(s,sizeof(log),nullptr,log);LOGE("Shader compile failed: %s",log);}return s;}
+static void createPipeline(){
+ const char*vs="#version 300 es\nlayout(location=0) in vec3 position;uniform mat4 uMvp;void main(){gl_Position=uMvp*vec4(position,1.0);}";
+ const char*fs="#version 300 es\nprecision mediump float;uniform vec4 uColor;out vec4 fragColor;void main(){fragColor=uColor;}";
+ GLuint v=compileShader(GL_VERTEX_SHADER,vs),f=compileShader(GL_FRAGMENT_SHADER,fs);gProgram=glCreateProgram();glAttachShader(gProgram,v);glAttachShader(gProgram,f);glLinkProgram(gProgram);glDeleteShader(v);glDeleteShader(f);
+ GLint linked=0;glGetProgramiv(gProgram,GL_LINK_STATUS,&linked);if(!linked)LOGE("Program link failed");
+ gMvp=glGetUniformLocation(gProgram,"uMvp");gColor=glGetUniformLocation(gProgram,"uColor");
+ const float cube[]={
+ -.5f,-.5f,-.5f, .5f,-.5f,-.5f, .5f,.5f,-.5f, -.5f,-.5f,-.5f, .5f,.5f,-.5f, -.5f,.5f,-.5f,
+ -.5f,-.5f,.5f, .5f,.5f,.5f, .5f,-.5f,.5f, -.5f,-.5f,.5f, -.5f,.5f,.5f, .5f,.5f,.5f,
+ -.5f,-.5f,-.5f, -.5f,.5f,.5f, -.5f,-.5f,.5f, -.5f,-.5f,-.5f, -.5f,.5f,-.5f, -.5f,.5f,.5f,
+ .5f,-.5f,-.5f, .5f,-.5f,.5f, .5f,.5f,.5f, .5f,-.5f,-.5f, .5f,.5f,.5f, .5f,.5f,-.5f,
+ -.5f,-.5f,-.5f, .5f,-.5f,.5f, .5f,-.5f,-.5f, -.5f,-.5f,-.5f, -.5f,-.5f,.5f, .5f,-.5f,.5f,
+ -.5f,.5f,-.5f, .5f,.5f,-.5f, .5f,.5f,.5f, -.5f,.5f,-.5f, .5f,.5f,.5f, -.5f,.5f,.5f};
+ glGenVertexArrays(1,&gVao);glBindVertexArray(gVao);glGenBuffers(1,&gVbo);glBindBuffer(GL_ARRAY_BUFFER,gVbo);glBufferData(GL_ARRAY_BUFFER,sizeof(cube),cube,GL_STATIC_DRAW);glEnableVertexAttribArray(0);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,3*sizeof(float),nullptr);
+ glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+}
+static void drawCube(const Mat4&vp,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1,float yaw=0){Mat4 m=multiply(vp,transform(x,y,z,sx,sy,sz,yaw));glUniformMatrix4fv(gMvp,1,GL_FALSE,m.v);glUniform4f(gColor,r,g,b,a);glDrawArrays(GL_TRIANGLES,0,36);}
+static void drawDisc(float x,float y,float radius,float r,float g,float b,float alpha,int segments=36){
+ std::vector<float> p;p.reserve(segments*9);for(int i=0;i<segments;i++){float a=i*2*PI/segments,b=(i+1)*2*PI/segments;p.insert(p.end(),{x,y,0,x+cosf(a)*radius,y+sinf(a)*radius,0,x+cosf(b)*radius,y+sinf(b)*radius,0});}
+ GLuint temp=0;glGenBuffers(1,&temp);glBindBuffer(GL_ARRAY_BUFFER,temp);glBufferData(GL_ARRAY_BUFFER,p.size()*sizeof(float),p.data(),GL_STREAM_DRAW);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,0,nullptr);glEnableVertexAttribArray(0);Mat4 id=identity();glUniformMatrix4fv(gMvp,1,GL_FALSE,id.v);glUniform4f(gColor,r,g,b,alpha);glDrawArrays(GL_TRIANGLES,0,(GLsizei)p.size()/3);glDeleteBuffers(1,&temp);
+}
+static void drawHud(){
+ glDisable(GL_DEPTH_TEST);
+ // Circular minimap frame; map markers are placeholders until world map tiles are imported.
+ drawDisc(-.76f,.76f,.19f,.025f,.03f,.035f,.88f);drawDisc(-.76f,.76f,.17f,.17f,.24f,.18f,1);drawDisc(-.76f,.76f,.151f,.27f,.38f,.26f,1);
+ drawDisc(-.76f,.76f,.006f,1,1,1,1,16);drawDisc(-.76f,.76f,.014f,.92f,.12f,.1f,1,16);
+ // Top-right money counter panel and value indicator.
+ drawDisc(.77f,.82f,.12f,.025f,.025f,.025f,.65f);
+ // Mobile controls: joystick left, sprint toggle, punch, jump and interaction/action cluster.
+ drawDisc(-.78f,-.69f,.19f,.02f,.025f,.03f,.52f);drawDisc(-.78f,-.69f,.105f,.48f,.51f,.52f,.42f);
+ drawDisc(-.78f,-.69f,.052f,.72f,.73f,.74f,.72f);
+ drawDisc(-.48f,-.83f,.07f,.06f,.06f,.06f,.65f);
+ drawDisc(.78f,-.68f,.105f,.68f,.10f,.08f,.82f); // punch
+ drawDisc(.59f,-.44f,.083f,.84f,.72f,.18f,.9f); // jump
+ drawDisc(.89f,-.40f,.073f,.84f,.72f,.18f,.9f); // sprint
+ drawDisc(.89f,-.15f,.063f,.18f,.55f,.84f,.85f); // secondary action
+ glEnable(GL_DEPTH_TEST);
+}
+static void update(float dt){
+ float magnitude=sqrtf(moveX*moveX+moveY*moveY);
+ if(magnitude>.12f){
+  float dx=moveX, dz=moveY, len=sqrtf(dx*dx+dz*dz);if(len>1){dx/=len;dz/=len;}
+  float speed=isRunning?6.0f:2.35f;
+  playerX+=(dx*cosf(playerYaw)+dz*sinf(playerYaw))*speed*dt;
+  playerZ+=(-dx*sinf(playerYaw)+dz*cosf(playerYaw))*speed*dt;
+  walkClock+=dt*(isRunning?12.0f:7.0f);
+ }
+ if(jumpQueued&&isGrounded){verticalSpeed=6.2f;isGrounded=false;}jumpQueued=false;
+ if(!isGrounded){verticalSpeed-=15.5f*dt;playerY+=verticalSpeed*dt;if(playerY<=0){playerY=0;verticalSpeed=0;isGrounded=true;}}
+ if(punchQueued)punchClock=.42f;punchQueued=false;if(punchClock>0)punchClock=std::max(0.0f,punchClock-dt);
+}
+static void render(){
+ double t=nowSeconds();float dt=previousTime>0?float(t-previousTime):1.0f/60.0f;previousTime=t;dt=std::clamp(dt,1.0f/240.0f,1.0f/30.0f);update(dt);
+ glViewport(0,0,gWidth,gHeight);glClearColor(.47f,.70f,.84f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);glUseProgram(gProgram);glBindVertexArray(gVao);
+ float aspect=float(gWidth)/std::max(1,gHeight);Mat4 projection=perspective(55*PI/180,aspect,.1f,1200);
+ Vec3 target{playerX,1.0f+playerY,playerZ};Vec3 eye{playerX-sinf(playerYaw)*5.2f,3.05f+playerY,playerZ-cosf(playerYaw)*5.2f};Mat4 vp=multiply(projection,lookAt(eye,target));
+ // One continuous collision floor, so there are no gaps between ground tiles.
+ drawCube(vp,playerX,-.14f,playerZ,1200,.25f,1200,.28f,.43f,.27f);
+ // Sparse orientation grid; geometry stays centered on the player to avoid world-edge holes.
+ for(int i=-12;i<=12;i++){drawCube(vp,playerX+i*20,-.006f,playerZ,.025f,.012f,1200,.32f,.47f,.31f);drawCube(vp,playerX,-.005f,playerZ+i*20,1200,.012f,.025f,.32f,.47f,.31f);}
+ float movement=sqrtf(moveX*moveX+moveY*moveY);float stride=movement>.12f?sinf(walkClock)*.43f:0;float bob=movement>.12f?fabsf(sinf(walkClock*2))*.035f:0;float y=.98f+playerY+bob;
+ // Placeholder skeletal mannequin. Replace with the selected DFF/TXD character once importer is integrated.
+ drawCube(vp,playerX,y+.52f,playerZ,.48f,.78f,.27f,.12f,.24f,.68f,1,playerYaw);
+ drawCube(vp,playerX,y+1.10f,playerZ,.38f,.38f,.36f,.68f,.45f,.30f,1,playerYaw);
+ drawCube(vp,playerX,y+1.36f,playerZ,.28f,.12f,.29f,.07f,.07f,.07f,1,playerYaw);
+ drawCube(vp,playerX-.13f,y+.08f+stride*.42f,playerZ,.17f,.52f,.18f,.10f,.11f,.15f,1,playerYaw);
+ float punchReach=punchClock>0?-.48f:0;
+ drawCube(vp,playerX+.13f+punchReach,y+.52f+stride,playerZ,.16f,.58f,.17f,.12f,.24f,.68f,1,playerYaw);
+ drawCube(vp,playerX-.34f,y+.51f-stride,playerZ,.16f,.58f,.17f,.12f,.24f,.68f,1,playerYaw);
+ drawCube(vp,playerX+.34f+punchReach,y+.51f+stride,playerZ,.16f,.58f,.17f,.12f,.24f,.68f,1,playerYaw);
+ drawHud();
+}
+extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeInit(JNIEnv*,jclass){createPipeline();previousTime=0;}
+extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeResize(JNIEnv*,jclass,jint w,jint h){gWidth=std::max(1,(int)w);gHeight=std::max(1,(int)h);}
+extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeFrame(JNIEnv*,jclass){render();}
+extern "C" JNIEXPORT void JNICALL Java_com_indianarp_MainActivity_nativeTouch(JNIEnv*,jclass,jint id,jfloat x,jfloat y,jint phase){
+ if(phase==0){pointers.erase(id);if(pointers.empty()){moveX=moveY=0;isRunning=false;}return;}
+ pointers[id]=1;
+ if(x<.34f&&y>.42f){moveX=std::clamp((x-.20f)*5.0f,-1.0f,1.0f);moveY=std::clamp((.72f-y)*4.5f,-1.0f,1.0f);return;}
+ if(x>.78f&&y>.68f){isRunning=true;return;}
+ if(x>.68f&&y>.52f){punchQueued=true;return;}
+ if(x>.50f&&y>.30f&&y<.56f){jumpQueued=true;return;}
+ if(x>.78f&&y>.18f&&y<.40f){cameraDrag=(x-.78f);playerYaw+=cameraDrag*.035f;return;}
+}
