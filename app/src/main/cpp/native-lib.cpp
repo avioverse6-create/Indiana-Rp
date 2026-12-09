@@ -6,6 +6,8 @@
 #include <unordered_map>
 #include <algorithm>
 #include <time.h>
+#include <android/asset_manager_jni.h>
+#include "rw_dff_loader.h"
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"IndianaRp",__VA_ARGS__)
 static constexpr float PI=3.14159265359f;
@@ -22,6 +24,8 @@ static float moneyValue=1250.0f;
 static std::unordered_map<int,int> pointerRoles;
 static std::unordered_map<int,float> pointerLastX;
 static double previousTime=0;
+struct GpuGeometry { GLuint vao=0,vbo=0,ebo=0; GLsizei indexCount=0; };
+static std::vector<GpuGeometry> gModelMeshes;
 
 struct Mat4 { float v[16]; };
 struct Vec3 { float x,y,z; };
@@ -94,6 +98,10 @@ static void update(float dt){
  else if(magnitude>.12f)motionState=isRunning?MotionState::Run:MotionState::Walk;
  else motionState=MotionState::Idle;
 }
+static void drawImportedModel(const Mat4& vp){
+ for(const auto& mesh:gModelMeshes){ Mat4 m=multiply(vp,transform(playerX,playerY,playerZ,1.0f,1.0f,1.0f,playerYaw)); glUniformMatrix4fv(gMvp,1,GL_FALSE,m.v); glUniform4f(gColor,.72f,.68f,.61f,1.0f); glBindVertexArray(mesh.vao); glDrawElements(GL_TRIANGLES,mesh.indexCount,GL_UNSIGNED_INT,nullptr); }
+ glBindVertexArray(gVao);
+}
 static void render(){
  double t=nowSeconds();float dt=previousTime>0?float(t-previousTime):1.0f/60.0f;previousTime=t;dt=std::clamp(dt,1.0f/240.0f,1.0f/30.0f);update(dt);
  glViewport(0,0,gWidth,gHeight);glClearColor(.47f,.70f,.84f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);glUseProgram(gProgram);glBindVertexArray(gVao);
@@ -108,18 +116,47 @@ static void render(){
  float bob=movement>.12f?fabsf(sinf(walkClock*2))*.035f:0;
  if(motionState==MotionState::Land)bob-=.06f;
  float y=.18f+playerY+bob;
- // Placeholder skeletal mannequin. Replace with the selected DFF/TXD character once importer is integrated.
- drawCube(vp,playerX,y+.52f,playerZ,.48f,.78f,.27f,.12f,.24f,.68f,1,playerYaw);
- drawCube(vp,playerX,y+1.10f,playerZ,.38f,.38f,.36f,.68f,.45f,.30f,1,playerYaw);
- drawCube(vp,playerX,y+1.36f,playerZ,.28f,.12f,.29f,.07f,.07f,.07f,1,playerYaw);
- drawCube(vp,playerX-.13f,y+.08f+stride*.42f,playerZ,.17f,.52f,.18f,.10f,.11f,.15f,1,playerYaw);
- float punchReach=punchClock>0?-.48f:0;
- drawCube(vp,playerX+.13f+punchReach,y+.52f+stride,playerZ,.16f,.58f,.17f,.12f,.24f,.68f,1,playerYaw);
- drawCube(vp,playerX-.34f,y+.51f-stride,playerZ,.16f,.58f,.17f,.12f,.24f,.68f,1,playerYaw);
- drawCube(vp,playerX+.34f+punchReach,y+.51f+stride,playerZ,.16f,.58f,.17f,.12f,.24f,.68f,1,playerYaw);
+ if(!gModelMeshes.empty()) drawImportedModel(vp);
+ else {
+  // Temporary mannequin remains only as a fallback when models/player.dff is absent.
+  drawCube(vp,playerX,y+.52f,playerZ,.48f,.78f,.27f,.12f,.24f,.68f,1,playerYaw);
+  drawCube(vp,playerX,y+1.10f,playerZ,.38f,.38f,.36f,.68f,.45f,.30f,1,playerYaw);
+  drawCube(vp,playerX,y+1.36f,playerZ,.28f,.12f,.29f,.07f,.07f,.07f,1,playerYaw);
+  drawCube(vp,playerX-.13f,y+.08f+stride*.42f,playerZ,.17f,.52f,.18f,.10f,.11f,.15f,1,playerYaw);
+  float punchReach=punchClock>0?-.48f:0;
+  drawCube(vp,playerX+.13f+punchReach,y+.52f+stride,playerZ,.16f,.58f,.17f,.12f,.24f,.68f,1,playerYaw);
+  drawCube(vp,playerX-.34f,y+.51f-stride,playerZ,.16f,.58f,.17f,.12f,.24f,.68f,1,playerYaw);
+  drawCube(vp,playerX+.34f+punchReach,y+.51f+stride,playerZ,.16f,.58f,.17f,.12f,.24f,.68f,1,playerYaw);
+ }
  drawHud();
 }
-extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeInit(JNIEnv*,jclass){createPipeline();previousTime=0;}
+extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeInit(JNIEnv* env,jclass,jobject javaAssets){
+ createPipeline();previousTime=0;gModelMeshes.clear();
+ AAssetManager* assets=AAssetManager_fromJava(env,javaAssets);
+ if(!assets){LOGE("Android asset manager unavailable");return;}
+ AAsset* file=AAssetManager_open(assets,"models/player.dff",AASSET_MODE_BUFFER);
+ if(!file){LOGE("models/player.dff not packaged; using fallback character");return;}
+ off_t length=AAsset_getLength(file);std::vector<uint8_t> bytes((size_t)length);
+ int read=(int)AAsset_read(file,bytes.data(),bytes.size());AAsset_close(file);
+ if(read!=length){LOGE("Could not read complete player DFF");return;}
+ rw::Model model=rw::loadDff(bytes.data(),bytes.size());
+ if(!model.ok()){LOGE("DFF load failed: %s",model.error.c_str());return;}
+ for(const auto& geometry:model.geometries){
+  if(geometry.positions.empty()||geometry.triangles.empty())continue;
+  std::vector<uint32_t> indices;indices.reserve(geometry.triangles.size()*3);
+  for(const auto& tri:geometry.triangles){indices.push_back(tri.a);indices.push_back(tri.b);indices.push_back(tri.c);}
+  GpuGeometry gpu;gpu.indexCount=(GLsizei)indices.size();
+  glGenVertexArrays(1,&gpu.vao);glBindVertexArray(gpu.vao);
+  glGenBuffers(1,&gpu.vbo);glBindBuffer(GL_ARRAY_BUFFER,gpu.vbo);
+  glBufferData(GL_ARRAY_BUFFER,geometry.positions.size()*sizeof(rw::Vec3),geometry.positions.data(),GL_STATIC_DRAW);
+  glEnableVertexAttribArray(0);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(rw::Vec3),nullptr);
+  glGenBuffers(1,&gpu.ebo);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,gpu.ebo);
+  glBufferData(GL_ELEMENT_ARRAY_BUFFER,indices.size()*sizeof(uint32_t),indices.data(),GL_STATIC_DRAW);
+  gModelMeshes.push_back(gpu);
+ }
+ glBindVertexArray(gVao);
+ LOGE("Loaded player DFF geometries: %zu",gModelMeshes.size());
+}
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeResize(JNIEnv*,jclass,jint w,jint h){gWidth=std::max(1,(int)w);gHeight=std::max(1,(int)h);}
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeFrame(JNIEnv*,jclass){render();}
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_MainActivity_nativeTouch(JNIEnv*,jclass,jint id,jfloat x,jfloat y,jint phase){
