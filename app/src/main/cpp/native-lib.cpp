@@ -104,7 +104,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeInit(JNI
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeResize(JNIEnv*,jclass,jint w,jint h){gWidth=std::max(1,(int)w);gHeight=std::max(1,(int)h);}
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeFrame(JNIEnv*,jclass){render();}
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_MainActivity_nativeTouch(JNIEnv*,jclass,jint id,jfloat x,jfloat y,jint phase){
- if(phase==0){pointers.erase(id);if(pointers.empty()){moveX=moveY=0;isRunning=false;}return;}
+ if(phase==0){if(id<0){pointers.clear();moveX=moveY=0;isRunning=false;}else{pointers.erase(id);if(pointers.empty()){moveX=moveY=0;isRunning=false;}}return;}
  pointers[id]=1;
  if(x<.34f&&y>.42f){moveX=std::clamp((x-.20f)*5.0f,-1.0f,1.0f);moveY=std::clamp((.72f-y)*4.5f,-1.0f,1.0f);return;}
  if(x>.78f&&y>.68f){isRunning=true;return;}
