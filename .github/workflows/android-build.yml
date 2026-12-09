@@ -1,4 +1,8 @@
 name: Android debug build
+concurrency:
+  group: android-build-main
+  cancel-in-progress: true
+
 on:
   push:
     branches: [ main ]
@@ -10,8 +14,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout latest main
         uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
