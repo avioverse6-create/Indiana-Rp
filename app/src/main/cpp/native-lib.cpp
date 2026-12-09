@@ -14,9 +14,13 @@ static GLint gMvp=-1,gColor=-1;
 static int gWidth=1,gHeight=1;
 static float playerX=0,playerZ=0,playerYaw=0,playerY=0,verticalSpeed=0;
 static float moveX=0,moveY=0,cameraDrag=0,walkClock=0,punchClock=0;
-static bool isGrounded=true,isRunning=false,jumpQueued=false,punchQueued=false;\nenum class MotionState { Idle, Walk, Run, Jump, Land, Punch };\nstatic MotionState motionState=MotionState::Idle;\nstatic float landClock=0;
+static bool isGrounded=true,isRunning=false,jumpQueued=false,punchQueued=false;
+enum class MotionState { Idle, Walk, Run, Jump, Land, Punch };
+static MotionState motionState=MotionState::Idle;
+static float landClock=0;
 static float moneyValue=1250.0f;
-static std::unordered_map<int,int> pointerRoles;\nstatic std::unordered_map<int,float> pointerLastX;
+static std::unordered_map<int,int> pointerRoles;
+static std::unordered_map<int,float> pointerLastX;
 static double previousTime=0;
 
 struct Mat4 { float v[16]; };
@@ -64,7 +68,8 @@ static void drawHud(){
  drawDisc(.59f,-.44f,.083f,.84f,.72f,.18f,.9f); // jump
  drawDisc(.89f,-.40f,.073f,.84f,.72f,.18f,.9f); // sprint
  drawDisc(.89f,-.15f,.063f,.18f,.55f,.84f,.85f); // secondary action
- glBindBuffer(GL_ARRAY_BUFFER,gVbo);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,3*sizeof(float),nullptr);\n glEnable(GL_DEPTH_TEST);
+ glBindBuffer(GL_ARRAY_BUFFER,gVbo);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,3*sizeof(float),nullptr);
+ glEnable(GL_DEPTH_TEST);
 }
 static void update(float dt){
  float magnitude=sqrtf(moveX*moveX+moveY*moveY);
