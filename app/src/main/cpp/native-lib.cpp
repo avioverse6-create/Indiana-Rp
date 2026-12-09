@@ -64,7 +64,7 @@ static void drawHud(){
  drawDisc(.59f,-.44f,.083f,.84f,.72f,.18f,.9f); // jump
  drawDisc(.89f,-.40f,.073f,.84f,.72f,.18f,.9f); // sprint
  drawDisc(.89f,-.15f,.063f,.18f,.55f,.84f,.85f); // secondary action
- glEnable(GL_DEPTH_TEST);
+ glBindBuffer(GL_ARRAY_BUFFER,gVbo);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,3*sizeof(float),nullptr);\n glEnable(GL_DEPTH_TEST);
 }
 static void update(float dt){
  float magnitude=sqrtf(moveX*moveX+moveY*moveY);
