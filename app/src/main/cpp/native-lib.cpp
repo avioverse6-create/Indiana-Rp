@@ -16,7 +16,7 @@ static float playerX=0,playerZ=0,playerYaw=0,playerY=0,verticalSpeed=0;
 static float moveX=0,moveY=0,cameraDrag=0,walkClock=0,punchClock=0;
 static bool isGrounded=true,isRunning=false,jumpQueued=false,punchQueued=false;
 static float moneyValue=1250.0f;
-static std::unordered_map<int,int> pointers;
+static std::unordered_map<int,int> pointerRoles;\nstatic std::unordered_map<int,float> pointerLastX;
 static double previousTime=0;
 
 struct Mat4 { float v[16]; };
@@ -104,11 +104,24 @@ extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeInit(JNI
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeResize(JNIEnv*,jclass,jint w,jint h){gWidth=std::max(1,(int)w);gHeight=std::max(1,(int)h);}
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeFrame(JNIEnv*,jclass){render();}
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_MainActivity_nativeTouch(JNIEnv*,jclass,jint id,jfloat x,jfloat y,jint phase){
- if(phase==0){if(id<0){pointers.clear();moveX=moveY=0;isRunning=false;}else{pointers.erase(id);if(pointers.empty()){moveX=moveY=0;isRunning=false;}}return;}
- pointers[id]=1;
- if(x<.34f&&y>.42f){moveX=std::clamp((x-.20f)*5.0f,-1.0f,1.0f);moveY=std::clamp((.72f-y)*4.5f,-1.0f,1.0f);return;}
- if(x>.78f&&y>.68f){isRunning=true;return;}
- if(x>.68f&&y>.52f){punchQueued=true;return;}
- if(x>.50f&&y>.30f&&y<.56f){jumpQueued=true;return;}
- if(x>.78f&&y>.18f&&y<.40f){cameraDrag=(x-.78f);playerYaw+=cameraDrag*.035f;return;}
+ if(phase==0){
+  if(id<0){pointerRoles.clear();pointerLastX.clear();moveX=moveY=0;isRunning=false;return;}
+  auto it=pointerRoles.find(id);if(it!=pointerRoles.end()){if(it->second==1)moveX=moveY=0;pointerRoles.erase(it);}pointerLastX.erase(id);
+  isRunning=false;for(const auto &entry:pointerRoles)if(entry.second==2)isRunning=true;return;
+ }
+ if(phase==1){
+  int role=0;
+  if(x<.34f&&y>.42f)role=1;
+  else if(x>.85f&&y>.62f&&y<.80f)role=2;
+  else if(x>.68f&&y>.80f)role=3;
+  else if(x>.68f&&y>.62f&&y<.80f)role=4;
+  else if(x>.78f&&y<.30f)role=5;
+  pointerRoles[id]=role;pointerLastX[id]=x;
+  if(role==3)punchQueued=true;
+  if(role==4)jumpQueued=true;
+  isRunning=false;for(const auto &entry:pointerRoles)if(entry.second==2)isRunning=true;
+ }
+ auto it=pointerRoles.find(id);if(it==pointerRoles.end())return;
+ if(it->second==1){moveX=std::clamp((x-.20f)*5.0f,-1.0f,1.0f);moveY=std::clamp((.72f-y)*4.5f,-1.0f,1.0f);}
+ else if(it->second==5){float last=pointerLastX[id];playerYaw+=(x-last)*3.2f;pointerLastX[id]=x;}
 }
