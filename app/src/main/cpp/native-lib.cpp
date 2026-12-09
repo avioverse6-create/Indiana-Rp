@@ -13,7 +13,7 @@
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"IndianaRp",__VA_ARGS__)
 static constexpr float PI=3.14159265359f;
-static GLuint gProgram=0,gVao=0,gVbo=0,gHudVbo=0;
+static GLuint gProgram=0,gVao=0,gVbo=0;
 static GLint gMvp=-1,gColor=-1;
 static int gWidth=1,gHeight=1;
 static float playerX=0,playerZ=0,playerYaw=0,playerY=0,verticalSpeed=0;
@@ -55,13 +55,9 @@ static void createPipeline(){
  -.5f,-.5f,-.5f, .5f,-.5f,.5f, .5f,-.5f,-.5f, -.5f,-.5f,-.5f, -.5f,-.5f,.5f, .5f,-.5f,.5f,
  -.5f,.5f,-.5f, .5f,.5f,-.5f, .5f,.5f,.5f, -.5f,.5f,-.5f, .5f,.5f,.5f, -.5f,.5f,.5f};
  glGenVertexArrays(1,&gVao);glBindVertexArray(gVao);glGenBuffers(1,&gVbo);glBindBuffer(GL_ARRAY_BUFFER,gVbo);glBufferData(GL_ARRAY_BUFFER,sizeof(cube),cube,GL_STATIC_DRAW);glEnableVertexAttribArray(0);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,3*sizeof(float),nullptr);
- glGenBuffers(1,&gHudVbo);glBindBuffer(GL_ARRAY_BUFFER,gHudVbo);glBufferData(GL_ARRAY_BUFFER,36*9*sizeof(float),nullptr,GL_DYNAMIC_DRAW);glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
 }
 static void drawCube(const Mat4&vp,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1,float yaw=0){Mat4 m=multiply(vp,transform(x,y,z,sx,sy,sz,yaw));glUniformMatrix4fv(gMvp,1,GL_FALSE,m.v);glUniform4f(gColor,r,g,b,a);glDrawArrays(GL_TRIANGLES,0,36);}
-static void drawDisc(float x,float y,float radius,float r,float g,float b,float alpha,int segments=36){
- std::vector<float> p;p.reserve(segments*9);for(int i=0;i<segments;i++){float a=i*2*PI/segments,b=(i+1)*2*PI/segments;p.insert(p.end(),{x,y,0,x+cosf(a)*radius,y+sinf(a)*radius,0,x+cosf(b)*radius,y+sinf(b)*radius,0});}
- glBindBuffer(GL_ARRAY_BUFFER,gHudVbo);glBufferSubData(GL_ARRAY_BUFFER,0,p.size()*sizeof(float),p.data());glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,0,nullptr);glEnableVertexAttribArray(0);Mat4 id=identity();glUniformMatrix4fv(gMvp,1,GL_FALSE,id.v);glUniform4f(gColor,r,g,b,alpha);glDrawArrays(GL_TRIANGLES,0,(GLsizei)p.size()/3);
-}
 static void update(float dt){
  float magnitude=sqrtf(moveX*moveX+moveY*moveY);
  if(magnitude>.12f){
@@ -98,15 +94,7 @@ static void render(){
  glViewport(0,0,gWidth,gHeight);glClearColor(.47f,.70f,.84f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);glUseProgram(gProgram);glBindVertexArray(gVao);
  float aspect=float(gWidth)/std::max(1,gHeight);Mat4 projection=perspective(55*PI/180,aspect,.1f,1200);
  Vec3 target{playerX,1.0f+playerY,playerZ};Vec3 eye{playerX-sinf(playerYaw)*5.2f,3.05f+playerY,playerZ-cosf(playerYaw)*5.2f};Mat4 vp=multiply(projection,lookAt(eye,target));
- // One continuous collision floor, so there are no gaps between ground tiles.
- drawCube(vp,playerX,-.14f,playerZ,1200,.25f,1200,.28f,.43f,.27f);
- // Sparse orientation grid; geometry stays centered on the player to avoid world-edge holes.
- for(int i=-12;i<=12;i++){drawCube(vp,playerX+i*20,-.006f,playerZ,.025f,.012f,1200,.32f,.47f,.31f);drawCube(vp,playerX,-.005f,playerZ+i*20,1200,.012f,.025f,.32f,.47f,.31f);}
- float movement=sqrtf(moveX*moveX+moveY*moveY);
- float stride=(motionState==MotionState::Walk||motionState==MotionState::Run)?sinf(walkClock)*.43f:0;
- float bob=movement>.12f?fabsf(sinf(walkClock*2))*.035f:0;
- if(motionState==MotionState::Land)bob-=.06f;
- float y=.18f+playerY+bob;
+ // Render only imported game geometry. No generated ground, grid, or mannequin is substituted.
  if(!gModelMeshes.empty()) drawImportedModel(vp);
 }
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeInit(JNIEnv* env,jclass,jobject javaAssets){
@@ -122,9 +110,9 @@ extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeInit(JNI
    gIdleClip=findClip("IDLE_STANCE");gWalkClip=findClip("WALK_player");gRunClip=findClip("RUN_player");gJumpClip=findClip("JUMP_glide");gPunchClip=findClip("FIGHTA_1");
    LOGE("Loaded ped.ifp: %zu clips; walk=%p run=%p",gPedAnimations.clips.size(),(void*)gWalkClip,(void*)gRunClip);
   }else LOGE("IFP parse failed: %s",gPedAnimations.error.c_str());}
- }else LOGE("anim/ped.ifp missing; procedural motion only");
+ }else LOGE("anim/ped.ifp missing; original animation playback unavailable");
  AAsset* file=AAssetManager_open(assets,"models/player.dff",AASSET_MODE_BUFFER);
- if(!file){LOGE("models/player.dff not packaged; using fallback character");return;}
+ if(!file){LOGE("models/player.dff missing; no character geometry loaded");return;}
  off_t length=AAsset_getLength(file);std::vector<uint8_t> bytes((size_t)length);
  int read=(int)AAsset_read(file,bytes.data(),bytes.size());AAsset_close(file);
  if(read!=length){LOGE("Could not read complete player DFF");return;}
