@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(indianarp)
-add_library(indianarp SHARED native-lib.cpp rw_dff_loader.cpp skeletal_animation.cpp)
+add_library(indianarp SHARED native-lib.cpp rw_dff_loader.cpp skeletal_animation.cpp ifp_reader.cpp)
 find_library(log-lib log)
 find_library(gles-lib GLESv3)
 find_library(android-lib android)
