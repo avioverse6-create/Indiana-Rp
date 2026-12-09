@@ -76,8 +76,18 @@ static void update(float dt){
   walkClock+=dt*(isRunning?12.0f:7.0f);
  }
  if(jumpQueued&&isGrounded){verticalSpeed=6.2f;isGrounded=false;}jumpQueued=false;
+ bool wasAirborne=!isGrounded;
  if(!isGrounded){verticalSpeed-=15.5f*dt;playerY+=verticalSpeed*dt;if(playerY<=0){playerY=0;verticalSpeed=0;isGrounded=true;}}
- if(punchQueued)punchClock=.42f;punchQueued=false;if(punchClock>0)punchClock=std::max(0.0f,punchClock-dt);
+ if(wasAirborne&&isGrounded)landClock=.18f;
+ if(landClock>0)landClock=std::max(0.0f,landClock-dt);
+ if(punchQueued)punchClock=.42f;
+ punchQueued=false;
+ if(punchClock>0)punchClock=std::max(0.0f,punchClock-dt);
+ if(punchClock>0)motionState=MotionState::Punch;
+ else if(!isGrounded)motionState=MotionState::Jump;
+ else if(landClock>0)motionState=MotionState::Land;
+ else if(magnitude>.12f)motionState=isRunning?MotionState::Run:MotionState::Walk;
+ else motionState=MotionState::Idle;
 }
 static void render(){
  double t=nowSeconds();float dt=previousTime>0?float(t-previousTime):1.0f/60.0f;previousTime=t;dt=std::clamp(dt,1.0f/240.0f,1.0f/30.0f);update(dt);
