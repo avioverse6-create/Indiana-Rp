@@ -16,6 +16,7 @@ public final class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
             View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+
         FrameLayout root = new FrameLayout(this);
         game = new GameView();
         root.addView(game, new FrameLayout.LayoutParams(-1, -1));
@@ -23,8 +24,15 @@ public final class MainActivity extends Activity {
         setContentView(root);
     }
 
-    @Override protected void onPause() { super.onPause(); if (game != null) game.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (game != null) game.onResume(); }
+    @Override protected void onPause() {
+        if (game != null) game.onPause();
+        super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (game != null) game.onResume();
+    }
 
     private final class GameView extends GLSurfaceView {
         GameView() {
@@ -34,23 +42,32 @@ public final class MainActivity extends Activity {
             setRenderer(new GameRenderer());
             setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         }
-        @Override public boolean onTouchEvent(MotionEvent e) {
-            int action=e.getActionMasked(), index=e.getActionIndex();
-            if(action==MotionEvent.ACTION_CANCEL){ nativeTouch(-1,0,0,0); return true; }
-            if(action==MotionEvent.ACTION_DOWN || action==MotionEvent.ACTION_POINTER_DOWN ||
-               action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_POINTER_UP){
-                int id=e.getPointerId(index);
-                nativeTouch(id,e.getX(index)/Math.max(1f,getWidth()),e.getY(index)/Math.max(1f,getHeight()),
-                    (action==MotionEvent.ACTION_DOWN||action==MotionEvent.ACTION_POINTER_DOWN)?1:0);
-            } else if(action==MotionEvent.ACTION_MOVE) {
-                for(int i=0;i<e.getPointerCount();i++)
-                    nativeTouch(e.getPointerId(i),e.getX(i)/Math.max(1f,getWidth()),
-                        e.getY(i)/Math.max(1f,getHeight()),2);
+
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            final int action = event.getActionMasked();
+            final int index = event.getActionIndex();
+            if (action == MotionEvent.ACTION_CANCEL) {
+                nativeTouch(-1, 0f, 0f, 0);
+                return true;
+            }
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN ||
+                action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
+                final boolean down = action == MotionEvent.ACTION_DOWN ||
+                                     action == MotionEvent.ACTION_POINTER_DOWN;
+                final int pointerId = event.getPointerId(index);
+                nativeTouch(pointerId, event.getX(index) / Math.max(1f, getWidth()),
+                    event.getY(index) / Math.max(1f, getHeight()), down ? 1 : 0);
+            } else if (action == MotionEvent.ACTION_MOVE) {
+                for (int i = 0; i < event.getPointerCount(); i++) {
+                    nativeTouch(event.getPointerId(i),
+                        event.getX(i) / Math.max(1f, getWidth()),
+                        event.getY(i) / Math.max(1f, getHeight()), 2);
+                }
             }
             return true;
         }
     }
 
-    private static native void nativeTouch(int id,float x,float y,int phase);
+    private static native void nativeTouch(int id, float x, float y, int phase);
     static { System.loadLibrary("indianarp"); }
 }
