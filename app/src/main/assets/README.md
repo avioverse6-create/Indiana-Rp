@@ -1,16 +1,17 @@
-# Game assets
+# Runtime game assets
 
-The native renderer now checks for this optional player model at startup:
+Add the selected player model here:
+- `models/player.dff` — RenderWare DFF clump.
 
-- `models/player.dff` — RenderWare DFF clump with non-native geometry.
+Add the original San Andreas pedestrian animation package here:
+- `anim/ped.ifp` — GTA SA ANP3 package (the default ped animation set).
 
-Place the selected character's DFF at that exact path. The current loader validates RenderWare chunk boundaries, extracts classic non-native vertex positions and triangle indices, uploads geometry to OpenGL ES, and draws it instead of the temporary mannequin.
+The runtime now has a bounded non-native DFF geometry reader and an ANP3 reader for compressed quaternion/keyframe tracks. The animation player supports interpolation and cross-fades. The renderer loads ped.ifp and resolves common state clips.
 
-## Current importer limits
+## Still required for a real animated GTA character
+- DFF frame hierarchy and HAnim plugin parsing.
+- Skin plugin bone weights and per-frame skinning.
+- Mapping IFP bone IDs to DFF HAnim nodes, then applying sampled animation poses to the skeleton.
+- TXD dictionary decoding and texture/material binding.
 
-- DFF geometry is currently loaded without TXD materials/textures.
-- Frame hierarchy transforms, skin plugin bone weights, and IFP animation playback are not yet applied. A multi-frame or skinned GTA pedestrian may therefore not look correct yet.
-- Native/platform-specific DFF geometry is rejected explicitly.
-- The model is optional; when absent, the renderer uses its procedural fallback character.
-
-The original GTA mobile HUD texture archive and map/collision resources are not included in this repository. Do not rename unrelated files to these paths; add the actual extracted resource files when available.
+The HUD is currently drawn with vector primitives in Android Canvas to establish GTA SA mobile placement. The original mobile HUD texture database has not been decoded yet.
