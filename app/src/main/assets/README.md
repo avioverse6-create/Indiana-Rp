@@ -1,17 +1,13 @@
 # Runtime game assets
 
-Add the selected player model here:
-- `models/player.dff` — RenderWare DFF clump.
+Original game assets belong here, preserving their source formats and names.
 
-Add the original San Andreas pedestrian animation package here:
-- `anim/ped.ifp` — GTA SA ANP3 package (the default ped animation set).
+Required:
+- models/wmydrug.dff — selected pedestrian model, ID 29.
+- models/wmydrug.txd — matching original texture dictionary.
+- anim/ — original GTA SA pedestrian IFP animation package(s).
+- hud/ — original supplied mobile HUD texture database/archive and decoded texture resources.
 
-The runtime now has a bounded non-native DFF geometry reader and an ANP3 reader for compressed quaternion/keyframe tracks. The animation player supports interpolation and cross-fades. The renderer loads ped.ifp and resolves common state clips.
+The existing DFF and IFP readers are experimental groundwork only. They do not yet implement a complete animated pedestrian: frame hierarchy, HAnim/skin weights, skeleton binding, GPU skinning, TXD decoding and material binding remain unfinished.
 
-## Still required for a real animated GTA character
-- DFF frame hierarchy and HAnim plugin parsing.
-- Skin plugin bone weights and per-frame skinning.
-- Mapping IFP bone IDs to DFF HAnim nodes, then applying sampled animation poses to the skeleton.
-- TXD dictionary decoding and texture/material binding.
-
-The HUD is currently drawn with vector primitives in Android Canvas to establish GTA SA mobile placement. The original mobile HUD texture database has not been decoded yet.
+The fabricated vector HUD and mannequin fallback have been removed. No drawn substitute is used in their place.
