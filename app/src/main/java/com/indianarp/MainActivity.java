@@ -20,7 +20,6 @@ public final class MainActivity extends Activity {
         FrameLayout root = new FrameLayout(this);
         game = new GameView();
         root.addView(game, new FrameLayout.LayoutParams(-1, -1));
-        root.addView(new HudOverlay(this), new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
     }
 
