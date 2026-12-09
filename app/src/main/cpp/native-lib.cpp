@@ -62,24 +62,6 @@ static void drawDisc(float x,float y,float radius,float r,float g,float b,float 
  std::vector<float> p;p.reserve(segments*9);for(int i=0;i<segments;i++){float a=i*2*PI/segments,b=(i+1)*2*PI/segments;p.insert(p.end(),{x,y,0,x+cosf(a)*radius,y+sinf(a)*radius,0,x+cosf(b)*radius,y+sinf(b)*radius,0});}
  glBindBuffer(GL_ARRAY_BUFFER,gHudVbo);glBufferSubData(GL_ARRAY_BUFFER,0,p.size()*sizeof(float),p.data());glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,0,nullptr);glEnableVertexAttribArray(0);Mat4 id=identity();glUniformMatrix4fv(gMvp,1,GL_FALSE,id.v);glUniform4f(gColor,r,g,b,alpha);glDrawArrays(GL_TRIANGLES,0,(GLsizei)p.size()/3);
 }
-static void drawHud(){
- glDisable(GL_DEPTH_TEST);
- // Circular minimap frame; map markers are placeholders until world map tiles are imported.
- drawDisc(-.76f,.76f,.19f,.025f,.03f,.035f,.88f);drawDisc(-.76f,.76f,.17f,.17f,.24f,.18f,1);drawDisc(-.76f,.76f,.151f,.27f,.38f,.26f,1);
- drawDisc(-.76f,.76f,.006f,1,1,1,1,16);drawDisc(-.76f,.76f,.014f,.92f,.12f,.1f,1,16);
- // Top-right money counter panel and value indicator.
- drawDisc(.77f,.82f,.12f,.025f,.025f,.025f,.65f);
- // Mobile controls: joystick left, sprint toggle, punch, jump and interaction/action cluster.
- drawDisc(-.78f,-.69f,.19f,.02f,.025f,.03f,.52f);drawDisc(-.78f,-.69f,.105f,.48f,.51f,.52f,.42f);
- drawDisc(-.78f,-.69f,.052f,.72f,.73f,.74f,.72f);
- drawDisc(-.48f,-.83f,.07f,.06f,.06f,.06f,.65f);
- drawDisc(.78f,-.68f,.105f,.68f,.10f,.08f,.82f); // punch
- drawDisc(.59f,-.44f,.083f,.84f,.72f,.18f,.9f); // jump
- drawDisc(.89f,-.40f,.073f,.84f,.72f,.18f,.9f); // sprint
- drawDisc(.89f,-.15f,.063f,.18f,.55f,.84f,.85f); // secondary action
- glBindBuffer(GL_ARRAY_BUFFER,gVbo);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,3*sizeof(float),nullptr);
- glEnable(GL_DEPTH_TEST);
-}
 static void update(float dt){
  float magnitude=sqrtf(moveX*moveX+moveY*moveY);
  if(magnitude>.12f){
@@ -126,18 +108,6 @@ static void render(){
  if(motionState==MotionState::Land)bob-=.06f;
  float y=.18f+playerY+bob;
  if(!gModelMeshes.empty()) drawImportedModel(vp);
- else {
-  // Temporary mannequin remains only as a fallback when models/player.dff is absent.
-  drawCube(vp,playerX,y+.52f,playerZ,.48f,.78f,.27f,.12f,.24f,.68f,1,playerYaw);
-  drawCube(vp,playerX,y+1.10f,playerZ,.38f,.38f,.36f,.68f,.45f,.30f,1,playerYaw);
-  drawCube(vp,playerX,y+1.36f,playerZ,.28f,.12f,.29f,.07f,.07f,.07f,1,playerYaw);
-  drawCube(vp,playerX-.13f,y+.08f+stride*.42f,playerZ,.17f,.52f,.18f,.10f,.11f,.15f,1,playerYaw);
-  float punchReach=punchClock>0?-.48f:0;
-  drawCube(vp,playerX+.13f+punchReach,y+.52f+stride,playerZ,.16f,.58f,.17f,.12f,.24f,.68f,1,playerYaw);
-  drawCube(vp,playerX-.34f,y+.51f-stride,playerZ,.16f,.58f,.17f,.12f,.24f,.68f,1,playerYaw);
-  drawCube(vp,playerX+.34f+punchReach,y+.51f+stride,playerZ,.16f,.58f,.17f,.12f,.24f,.68f,1,playerYaw);
- }
- drawHud();
 }
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeInit(JNIEnv* env,jclass,jobject javaAssets){
  createPipeline();previousTime=0;gModelMeshes.clear();gPedAnimations={};gIdleClip=gWalkClip=gRunClip=gJumpClip=gPunchClip=nullptr;gAnimationPlayer={};
