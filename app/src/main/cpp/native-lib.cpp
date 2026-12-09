@@ -111,11 +111,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeInit(JNI
    LOGE("Loaded ped.ifp: %zu clips; walk=%p run=%p",gPedAnimations.clips.size(),(void*)gWalkClip,(void*)gRunClip);
   }else LOGE("IFP parse failed: %s",gPedAnimations.error.c_str());}
  }else LOGE("anim/ped.ifp missing; original animation playback unavailable");
- AAsset* file=AAssetManager_open(assets,"models/player.dff",AASSET_MODE_BUFFER);
- if(!file){LOGE("models/player.dff missing; no character geometry loaded");return;}
+ AAsset* file=AAssetManager_open(assets,"models/wmydrug.dff",AASSET_MODE_BUFFER);
+ if(!file){LOGE("models/wmydrug.dff missing; selected pedestrian ID 29 is not installed in app assets");return;}
  off_t length=AAsset_getLength(file);std::vector<uint8_t> bytes((size_t)length);
  int read=(int)AAsset_read(file,bytes.data(),bytes.size());AAsset_close(file);
- if(read!=length){LOGE("Could not read complete player DFF");return;}
+ if(read!=length){LOGE("Could not read complete wmydrug.dff");return;}
  rw::Model model=rw::loadDff(bytes.data(),bytes.size());
  if(!model.ok()){LOGE("DFF load failed: %s",model.error.c_str());return;}
  for(const auto& geometry:model.geometries){
@@ -132,7 +132,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeInit(JNI
   gModelMeshes.push_back(gpu);
  }
  glBindVertexArray(gVao);
- LOGE("Loaded player DFF geometries: %zu",gModelMeshes.size());
+ LOGE("Loaded wmydrug.dff geometries: %zu",gModelMeshes.size());
 }
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeResize(JNIEnv*,jclass,jint w,jint h){gWidth=std::max(1,(int)w);gHeight=std::max(1,(int)h);}
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeFrame(JNIEnv*,jclass){render();}
