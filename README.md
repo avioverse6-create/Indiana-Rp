@@ -1,25 +1,30 @@
 # Indiana-Rp
 
-Android third-person game project using C++17, JNI and OpenGL ES 3.
+Android third-person prototype built with Java Activity + C++17 + JNI + OpenGL ES 3.
 
-## First implementation committed
-- Landscape Android app and native OpenGL ES renderer.
-- Large continuous 800 x 800 ground surface with reference grid.
-- Close third-person follow camera.
-- Multitouch joystick input, walking/running movement and jump physics.
-- Procedural animated test character and initial circular mobile HUD layout.
+## Current prototype source
+- Landscape Android app with immersive fullscreen.
+- OpenGL ES 3 renderer and continuous large ground plane.
+- Close third-person follow camera with right-side drag rotation.
+- Multitouch role-based controls: analog movement, hold-to-sprint, jump, punch and camera drag.
+- Delta-time simulation with gravity, jump arc and landing detection.
+- Player motion state machine: IDLE, WALK, RUN, JUMP, LAND, PUNCH.
+- Initial mobile HUD overlay: circular minimap frame, money counter, health/armour bars, fist, jump and sprint glyphs.
+- GitHub Actions workflow for Android debug APK build.
 
-## Build
-Open in Android Studio with Android SDK 35, Android NDK and CMake installed; build the app debug variant.
+## Selected first character
+GTA Stuff model page ID 29:
+https://gtastuff.com/models/?id=29
 
-## Selected first pedestrian
-GTA Stuff model ID 29: https://gtastuff.com/models/?id=29
-The model's DFF/TXD binaries are not yet integrated. The current character is a procedural test rig.
+The currently rendered character is still a procedural mannequin. The model's DFF/TXD files have not been imported yet.
 
-## Assets still to integrate
-- First pedestrian model and texture.
-- Original GTA SA IFP/IMG animation clips and animation importer.
-- Original mobile HUD texture database, decoded into usable textures and aligned to the GTA SA mobile layout.
+## Asset integration still required
+- Add the selected character's DFF and TXD files and implement the RenderWare model/material loader.
+- Decode and integrate the supplied GTA SA IFP/IMG animation clips with skeleton/keyframe support.
+- Decode the original mobile HUD texture database and replace the temporary vector overlay with the original images/layout.
+- Add actual map tiles, world collision, roads/buildings and minimap data.
 
-## Verification
-This is source code for the first engine prototype, not a verified release APK. It has not yet been built or tested on a physical Android device. Touch mapping, movement, camera, model import, animation playback and HUD placement need on-device validation and iteration.
+## Build and verification
+Open in Android Studio with Android SDK 35, JDK 17, NDK 27.2 and CMake 3.22.1. The repository has a GitHub Actions debug-build workflow.
+
+The source has not yet been confirmed by a completed successful CI build or tested on a physical Android device. It is not a release APK. Input tuning, graphics, imported assets and performance still require device testing.
