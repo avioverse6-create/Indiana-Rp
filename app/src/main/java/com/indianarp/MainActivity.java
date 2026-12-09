@@ -39,7 +39,7 @@ public final class MainActivity extends Activity {
             super(MainActivity.this);
             setEGLContextClientVersion(3);
             setPreserveEGLContextOnPause(true);
-            setRenderer(new GameRenderer());
+            setRenderer(new GameRenderer(MainActivity.this));
             setRenderMode(GLSurfaceView.RENDERMODE_CONTINUOUSLY);
         }
 
