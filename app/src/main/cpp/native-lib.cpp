@@ -14,7 +14,7 @@ static GLint gMvp=-1,gColor=-1;
 static int gWidth=1,gHeight=1;
 static float playerX=0,playerZ=0,playerYaw=0,playerY=0,verticalSpeed=0;
 static float moveX=0,moveY=0,cameraDrag=0,walkClock=0,punchClock=0;
-static bool isGrounded=true,isRunning=false,jumpQueued=false,punchQueued=false;
+static bool isGrounded=true,isRunning=false,jumpQueued=false,punchQueued=false;\nenum class MotionState { Idle, Walk, Run, Jump, Land, Punch };\nstatic MotionState motionState=MotionState::Idle;\nstatic float landClock=0;
 static float moneyValue=1250.0f;
 static std::unordered_map<int,int> pointerRoles;\nstatic std::unordered_map<int,float> pointerLastX;
 static double previousTime=0;
@@ -88,7 +88,11 @@ static void render(){
  drawCube(vp,playerX,-.14f,playerZ,1200,.25f,1200,.28f,.43f,.27f);
  // Sparse orientation grid; geometry stays centered on the player to avoid world-edge holes.
  for(int i=-12;i<=12;i++){drawCube(vp,playerX+i*20,-.006f,playerZ,.025f,.012f,1200,.32f,.47f,.31f);drawCube(vp,playerX,-.005f,playerZ+i*20,1200,.012f,.025f,.32f,.47f,.31f);}
- float movement=sqrtf(moveX*moveX+moveY*moveY);float stride=movement>.12f?sinf(walkClock)*.43f:0;float bob=movement>.12f?fabsf(sinf(walkClock*2))*.035f:0;float y=.18f+playerY+bob;
+ float movement=sqrtf(moveX*moveX+moveY*moveY);
+ float stride=(motionState==MotionState::Walk||motionState==MotionState::Run)?sinf(walkClock)*.43f:0;
+ float bob=movement>.12f?fabsf(sinf(walkClock*2))*.035f:0;
+ if(motionState==MotionState::Land)bob-=.06f;
+ float y=.18f+playerY+bob;
  // Placeholder skeletal mannequin. Replace with the selected DFF/TXD character once importer is integrated.
  drawCube(vp,playerX,y+.52f,playerZ,.48f,.78f,.27f,.12f,.24f,.68f,1,playerYaw);
  drawCube(vp,playerX,y+1.10f,playerZ,.38f,.38f,.36f,.68f,.45f,.30f,1,playerYaw);
