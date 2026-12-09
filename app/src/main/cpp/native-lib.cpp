@@ -8,6 +8,7 @@
 #include <time.h>
 #include <android/asset_manager_jni.h>
 #include "rw_dff_loader.h"
+#include "ifp_reader.h"
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"IndianaRp",__VA_ARGS__)
 static constexpr float PI=3.14159265359f;
@@ -26,6 +27,9 @@ static std::unordered_map<int,float> pointerLastX;
 static double previousTime=0;
 struct GpuGeometry { GLuint vao=0,vbo=0,ebo=0; GLsizei indexCount=0; };
 static std::vector<GpuGeometry> gModelMeshes;
+static anim::Package gPedAnimations;
+static const anim::Clip* gIdleClip=nullptr; static const anim::Clip* gWalkClip=nullptr; static const anim::Clip* gRunClip=nullptr; static const anim::Clip* gJumpClip=nullptr; static const anim::Clip* gPunchClip=nullptr;
+static anim::Player gAnimationPlayer;
 
 struct Mat4 { float v[16]; };
 struct Vec3 { float x,y,z; };
@@ -97,6 +101,10 @@ static void update(float dt){
  else if(landClock>0)motionState=MotionState::Land;
  else if(magnitude>.12f)motionState=isRunning?MotionState::Run:MotionState::Walk;
  else motionState=MotionState::Idle;
+ const anim::Clip* desired=nullptr;
+ switch(motionState){case MotionState::Walk:desired=gWalkClip;break;case MotionState::Run:desired=gRunClip;break;case MotionState::Jump:desired=gJumpClip;break;case MotionState::Punch:desired=gPunchClip;break;default:desired=gIdleClip;break;}
+ if(desired&&desired!=gAnimationPlayer.current)gAnimationPlayer.play(desired,true,.16f);
+ gAnimationPlayer.update(dt);
 }
 static void drawImportedModel(const Mat4& vp){
  for(const auto& mesh:gModelMeshes){ Mat4 m=multiply(vp,transform(playerX,playerY,playerZ,1.0f,1.0f,1.0f,playerYaw)); glUniformMatrix4fv(gMvp,1,GL_FALSE,m.v); glUniform4f(gColor,.72f,.68f,.61f,1.0f); glBindVertexArray(mesh.vao); glDrawElements(GL_TRIANGLES,mesh.indexCount,GL_UNSIGNED_INT,nullptr); }
@@ -131,9 +139,19 @@ static void render(){
  drawHud();
 }
 extern "C" JNIEXPORT void JNICALL Java_com_indianarp_GameRenderer_nativeInit(JNIEnv* env,jclass,jobject javaAssets){
- createPipeline();previousTime=0;gModelMeshes.clear();
+ createPipeline();previousTime=0;gModelMeshes.clear();gPedAnimations={};gIdleClip=gWalkClip=gRunClip=gJumpClip=gPunchClip=nullptr;gAnimationPlayer={};
  AAssetManager* assets=AAssetManager_fromJava(env,javaAssets);
  if(!assets){LOGE("Android asset manager unavailable");return;}
+ AAsset* ifp=AAssetManager_open(assets,"anim/ped.ifp",AASSET_MODE_BUFFER);
+ if(ifp){
+  off_t ifpLength=AAsset_getLength(ifp);std::vector<uint8_t> ifpBytes((size_t)ifpLength);
+  int ifpRead=(int)AAsset_read(ifp,ifpBytes.data(),ifpBytes.size());AAsset_close(ifp);
+  if(ifpRead==ifpLength){gPedAnimations=anim::loadAnp3(ifpBytes.data(),ifpBytes.size());if(gPedAnimations.error.empty()){
+   auto findClip=[](const char* name)->const anim::Clip*{for(const auto& clip:gPedAnimations.clips)if(strcasecmp(clip.name.c_str(),name)==0)return &clip;return nullptr;};
+   gIdleClip=findClip("IDLE_STANCE");gWalkClip=findClip("WALK_player");gRunClip=findClip("RUN_player");gJumpClip=findClip("JUMP_glide");gPunchClip=findClip("FIGHTA_1");
+   LOGE("Loaded ped.ifp: %zu clips; walk=%p run=%p",gPedAnimations.clips.size(),(void*)gWalkClip,(void*)gRunClip);
+  }else LOGE("IFP parse failed: %s",gPedAnimations.error.c_str());}
+ }else LOGE("anim/ped.ifp missing; procedural motion only");
  AAsset* file=AAssetManager_open(assets,"models/player.dff",AASSET_MODE_BUFFER);
  if(!file){LOGE("models/player.dff not packaged; using fallback character");return;}
  off_t length=AAsset_getLength(file);std::vector<uint8_t> bytes((size_t)length);
