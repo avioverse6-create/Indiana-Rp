@@ -1,27 +1,30 @@
 # Indiana-Rp engine status
 
-## Implemented in source
-- Android immersive Activity with OpenGL ES 3 renderer and multitouch input.
-- Delta-time player controller with walk/run, jump, landing and punch action states.
-- Third-person follow camera and continuous ground surface.
-- Initial mobile HUD layout and circular minimap frame (still placeholder artwork).
-- RenderWare chunk-boundary reader and a classic non-native DFF geometry parser.
-- Native renderer looks for `app/src/main/assets/models/player.dff`, parses supported geometry, uploads vertex/index buffers to OpenGL ES, and draws imported meshes in place of the mannequin when the asset is present.
-- Explicit error path for truncated/invalid chunks and unsupported native/platform-specific DFF geometry.
+## Character pipeline
+- Native renderer searches for `models/player.dff` and parses supported non-native RenderWare geometry into OpenGL buffers.
+- The parser validates RenderWare chunk boundaries and extracts vertex positions, UV0 and triangle indices.
+- **Selected model ID 29 (wmydrug) is not bundled yet.** The player DFF/TXD binaries must be present in assets before this can show the requested character.
+- Frame hierarchy transforms, HAnim/skin bone weights, TXD decoding and material binding remain unfinished. The current DFF geometry path is not yet a complete GTA pedestrian renderer.
 
-## Important limits
-- The selected `wmydrug.dff` and `.txd` binaries are not in the repository. The model path is ready, but that character has not yet been rendered or validated.
-- DFF frame hierarchy transforms and skin plugin/bone weights are not yet applied. The current importer is suitable only for geometry that can be drawn in its local coordinates; complex multi-frame pedestrians may appear incorrectly.
-- TXD decoding, texture upload/material binding and IFP/ANIM animation playback are not implemented.
-- The mobile HUD texture archive has not been decoded into usable images.
-- The world is still a ground plane, not the GTA SA map; there are no real buildings, roads, collision meshes or map tiles.
-- Money, health and armor are display placeholders, not persistent game state.
+## Animation pipeline
+- Added a GTA SA ANP3 IFP reader for compressed bone tracks (bone ID, quaternion, time and optional root translation).
+- Added quaternion interpolation, track sampling and clip cross-fading runtime.
+- Renderer looks for `anim/ped.ifp` and resolves locomotion/action clip names for idle, walk, run, jump and punch states.
+- **The parsed tracks are not yet applied to a skinned DFF skeleton.** Original animation playback on the character is therefore not complete; the runtime and parser are groundwork pending DFF HAnim/skin binding.
 
-## Animation state contract
-The player controller exposes IDLE, WALK, RUN, JUMP, LAND and PUNCH states. These currently drive simple procedural fallback motion only. Original GTA SA IFP clips are not yet played or retargeted.
+## HUD
+- Reworked mobile overlay toward GTA SA layout: radar bezel/field, north marker, health/armour bars, cash/clock/weapon slot, left analog stick and right punch/jump/sprint buttons.
+- Artwork is vector-drawn and approximate. The original mobile HUD texture archive has not yet been decoded or integrated.
 
-## Asset placement
-Put the selected character DFF at `app/src/main/assets/models/player.dff`. See `app/src/main/assets/README.md` for current loader limits. Do not treat the parser being present as proof that an external model file has been imported.
+## World and gameplay
+- Third-person camera, movement, sprint, jump, landing and punch state logic exist.
+- World remains a placeholder ground plane; GTA SA buildings, roads, map tiles and collision data are not integrated.
+- Money, health and armour values are display placeholders.
+
+## Asset paths
+- `app/src/main/assets/models/player.dff`
+- `app/src/main/assets/anim/ped.ifp`
+- See `app/src/main/assets/README.md`.
 
 ## Validation
-No successful Android build or physical-device test has been recorded. The next verification must compile the new native loader and confirm the model path with the actual DFF file.
+No successful Android build or device test is recorded. Do not treat source-level parser code as verified asset compatibility. Actual GTA assets and a successful build/device run are still required.
