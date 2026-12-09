@@ -9,7 +9,7 @@
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"IndianaRp",__VA_ARGS__)
 static constexpr float PI=3.14159265359f;
-static GLuint gProgram=0,gVao=0,gVbo=0;
+static GLuint gProgram=0,gVao=0,gVbo=0,gHudVbo=0;
 static GLint gMvp=-1,gColor=-1;
 static int gWidth=1,gHeight=1;
 static float playerX=0,playerZ=0,playerYaw=0,playerY=0,verticalSpeed=0;
@@ -42,12 +42,12 @@ static void createPipeline(){
  -.5f,-.5f,-.5f, .5f,-.5f,.5f, .5f,-.5f,-.5f, -.5f,-.5f,-.5f, -.5f,-.5f,.5f, .5f,-.5f,.5f,
  -.5f,.5f,-.5f, .5f,.5f,-.5f, .5f,.5f,.5f, -.5f,.5f,-.5f, .5f,.5f,.5f, -.5f,.5f,.5f};
  glGenVertexArrays(1,&gVao);glBindVertexArray(gVao);glGenBuffers(1,&gVbo);glBindBuffer(GL_ARRAY_BUFFER,gVbo);glBufferData(GL_ARRAY_BUFFER,sizeof(cube),cube,GL_STATIC_DRAW);glEnableVertexAttribArray(0);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,3*sizeof(float),nullptr);
- glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ glGenBuffers(1,&gHudVbo);glBindBuffer(GL_ARRAY_BUFFER,gHudVbo);glBufferData(GL_ARRAY_BUFFER,36*9*sizeof(float),nullptr,GL_DYNAMIC_DRAW);glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
 }
 static void drawCube(const Mat4&vp,float x,float y,float z,float sx,float sy,float sz,float r,float g,float b,float a=1,float yaw=0){Mat4 m=multiply(vp,transform(x,y,z,sx,sy,sz,yaw));glUniformMatrix4fv(gMvp,1,GL_FALSE,m.v);glUniform4f(gColor,r,g,b,a);glDrawArrays(GL_TRIANGLES,0,36);}
 static void drawDisc(float x,float y,float radius,float r,float g,float b,float alpha,int segments=36){
  std::vector<float> p;p.reserve(segments*9);for(int i=0;i<segments;i++){float a=i*2*PI/segments,b=(i+1)*2*PI/segments;p.insert(p.end(),{x,y,0,x+cosf(a)*radius,y+sinf(a)*radius,0,x+cosf(b)*radius,y+sinf(b)*radius,0});}
- GLuint temp=0;glGenBuffers(1,&temp);glBindBuffer(GL_ARRAY_BUFFER,temp);glBufferData(GL_ARRAY_BUFFER,p.size()*sizeof(float),p.data(),GL_STREAM_DRAW);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,0,nullptr);glEnableVertexAttribArray(0);Mat4 id=identity();glUniformMatrix4fv(gMvp,1,GL_FALSE,id.v);glUniform4f(gColor,r,g,b,alpha);glDrawArrays(GL_TRIANGLES,0,(GLsizei)p.size()/3);glDeleteBuffers(1,&temp);
+ glBindBuffer(GL_ARRAY_BUFFER,gHudVbo);glBufferSubData(GL_ARRAY_BUFFER,0,p.size()*sizeof(float),p.data());glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,0,nullptr);glEnableVertexAttribArray(0);Mat4 id=identity();glUniformMatrix4fv(gMvp,1,GL_FALSE,id.v);glUniform4f(gColor,r,g,b,alpha);glDrawArrays(GL_TRIANGLES,0,(GLsizei)p.size()/3);
 }
 static void drawHud(){
  glDisable(GL_DEPTH_TEST);
@@ -88,7 +88,7 @@ static void render(){
  drawCube(vp,playerX,-.14f,playerZ,1200,.25f,1200,.28f,.43f,.27f);
  // Sparse orientation grid; geometry stays centered on the player to avoid world-edge holes.
  for(int i=-12;i<=12;i++){drawCube(vp,playerX+i*20,-.006f,playerZ,.025f,.012f,1200,.32f,.47f,.31f);drawCube(vp,playerX,-.005f,playerZ+i*20,1200,.012f,.025f,.32f,.47f,.31f);}
- float movement=sqrtf(moveX*moveX+moveY*moveY);float stride=movement>.12f?sinf(walkClock)*.43f:0;float bob=movement>.12f?fabsf(sinf(walkClock*2))*.035f:0;float y=.98f+playerY+bob;
+ float movement=sqrtf(moveX*moveX+moveY*moveY);float stride=movement>.12f?sinf(walkClock)*.43f:0;float bob=movement>.12f?fabsf(sinf(walkClock*2))*.035f:0;float y=.18f+playerY+bob;
  // Placeholder skeletal mannequin. Replace with the selected DFF/TXD character once importer is integrated.
  drawCube(vp,playerX,y+.52f,playerZ,.48f,.78f,.27f,.12f,.24f,.68f,1,playerYaw);
  drawCube(vp,playerX,y+1.10f,playerZ,.38f,.38f,.36f,.68f,.45f,.30f,1,playerYaw);
