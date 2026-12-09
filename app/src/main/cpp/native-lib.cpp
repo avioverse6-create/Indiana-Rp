@@ -6,6 +6,7 @@
 #include <unordered_map>
 #include <algorithm>
 #include <time.h>
+#include <strings.h>
 #include <android/asset_manager_jni.h>
 #include "rw_dff_loader.h"
 #include "ifp_reader.h"
