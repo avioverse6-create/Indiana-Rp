@@ -1,30 +1,29 @@
 # Indiana-Rp engine status
 
-## Character pipeline
-- Native renderer searches for `models/player.dff` and parses supported non-native RenderWare geometry into OpenGL buffers.
-- The parser validates RenderWare chunk boundaries and extracts vertex positions, UV0 and triangle indices.
-- **Selected model ID 29 (wmydrug) is not bundled yet.** The player DFF/TXD binaries must be present in assets before this can show the requested character.
-- Frame hierarchy transforms, HAnim/skin bone weights, TXD decoding and material binding remain unfinished. The current DFF geometry path is not yet a complete GTA pedestrian renderer.
+## Implemented source code
+- Android OpenGL ES renderer and touch input.
+- Third-person camera and basic movement state logic.
+- Experimental RenderWare DFF chunk/geometry reader.
+- Experimental GTA SA ANP3 IFP parser and animation state runtime.
 
-## Animation pipeline
-- Added a GTA SA ANP3 IFP reader for compressed bone tracks (bone ID, quaternion, time and optional root translation).
-- Added quaternion interpolation, track sampling and clip cross-fading runtime.
-- Renderer looks for `anim/ped.ifp` and resolves locomotion/action clip names for idle, walk, run, jump and punch states.
-- **The parsed tracks are not yet applied to a skinned DFF skeleton.** Original animation playback on the character is therefore not complete; the runtime and parser are groundwork pending DFF HAnim/skin binding.
+## Not implemented yet — no claim of completion
+- The selected ID 29 character (wmydrug) is not present in the repository as binary DFF/TXD assets.
+- DFF frame hierarchy, HAnim skeleton, skin weights and GPU skinning are not implemented.
+- IFP tracks are not bound to a DFF skeleton; original GTA animations are not playing on a character.
+- TXD decoding and material/texture binding are not implemented.
+- Original mobile HUD textures and interactive HUD controls are not integrated.
+- GTA SA map geometry, collision and world assets are not integrated.
 
-## HUD
-- Reworked mobile overlay toward GTA SA layout: radar bezel/field, north marker, health/armour bars, cash/clock/weapon slot, left analog stick and right punch/jump/sprint buttons.
-- Artwork is vector-drawn and approximate. The original mobile HUD texture archive has not yet been decoded or integrated.
+## Placeholder cleanup
+The fabricated vector HUD and cube mannequin fallback have been removed. The renderer no longer paints them as if they were GTA assets. Until the original binaries and corresponding loaders are integrated, the character and HUD will not appear.
 
-## World and gameplay
-- Third-person camera, movement, sprint, jump, landing and punch state logic exist.
-- World remains a placeholder ground plane; GTA SA buildings, roads, map tiles and collision data are not integrated.
-- Money, health and armour values are display placeholders.
+## Required asset inputs
+- models/wmydrug.dff
+- models/wmydrug.txd
+- original GTA SA pedestrian IFP animation files (including the correct ped animation set)
+- the supplied mobile HUD texture archive/database
 
-## Asset paths
-- `app/src/main/assets/models/player.dff`
-- `app/src/main/assets/anim/ped.ifp`
-- See `app/src/main/assets/README.md`.
+The prior conversation refers to these files, but their binary contents are not currently present in this repository's asset tree. No replacement artwork or guessed binary files are being substituted.
 
 ## Validation
-No successful Android build or device test is recorded. Do not treat source-level parser code as verified asset compatibility. Actual GTA assets and a successful build/device run are still required.
+No successful Android build or device test is recorded.
